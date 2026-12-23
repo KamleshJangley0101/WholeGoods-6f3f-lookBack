@@ -1,0 +1,9 @@
+env-wholegoods.yml
+.classpath
+.factorypath
+.project
+.settings/*
+target/*
+.idea
+*.iml
+.env

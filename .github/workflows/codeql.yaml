@@ -1,0 +1,15 @@
+name: CodeQL Analysis
+
+on:
+  pull_request:
+    branches:
+      - 'release*'
+      - 'hotfix*'
+    types: [opened, synchronize, reopened]
+
+jobs:
+  codeql:
+    name: CodeQL Analysis
+    uses: Access-Segment/GatewayReusableWorkflows/.github/workflows/codeql.yaml@main
+    secrets:
+      MAVEN_PACKAGE_TOKEN: ${{ secrets.MAVEN_PACKAGE_TOKEN }}    
