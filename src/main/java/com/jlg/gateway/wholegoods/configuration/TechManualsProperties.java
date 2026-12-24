@@ -91,6 +91,7 @@ public class TechManualsProperties {
 	public static class Dam {
 		private int pageSize = 2000;
 		private int lookbackDays = 3;
+		private int maxLookbackDays = 14;
 		private Retry retry = new Retry();
 		private List<Integer> formatIds = new ArrayList<>();
 		private Language language = new Language();

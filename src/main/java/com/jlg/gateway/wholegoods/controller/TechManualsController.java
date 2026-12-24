@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.jlg.gateway.wholegoods.WholeGoodsConstants;
@@ -49,26 +50,29 @@ public class TechManualsController {
 	private final TechManualsProperties techManualsProperties;
 
 	/**
-	 * Tech manuals changed in the last 3 days (today excluded) for JLG, Hinowa and Jerr-Dan,
+	 * Tech manuals changed in the lookback window (default 3 days, today excluded) for JLG, Hinowa and Jerr-Dan,
 	 * filtered by customer type.
 	 * <ul>
 	 * <li>X-Customer-Type: required. Must be Traditional or Retail (case-insensitive), else 400.</li>
 	 * <li>X-Customer-Number: required.</li>
+	 * <li>lookBack: optional query param (1 to maxLookbackDays, default 14). Overrides the default lookback window.</li>
 	 * </ul>
 	 */
 	@Secured({WholeGoodsConstants.APIM_ROLE})
 	@GetMapping(value = "/api/v1/tech-manuals/updated", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<UpdatedTechManualsResponseDTO> getUpdatedTechManuals(
 			@RequestHeader(value = HEADER_CUSTOMER_TYPE, required = false) String customerType,
-			@RequestHeader(value = HEADER_CUSTOMER_NUMBER, required = false) String customerNumber) {
+			@RequestHeader(value = HEADER_CUSTOMER_NUMBER, required = false) String customerNumber,
+			@RequestParam(value = "lookBack", required = false) Integer lookBack) {
 
-		LOG.info("Calling getUpdatedTechManuals - customerType: {}, customerNumber: {}",
-				LogSanitizer.sanitize(customerType), LogSanitizer.sanitize(customerNumber));
+		LOG.info("Calling getUpdatedTechManuals - customerType: {}, customerNumber: {}, lookBack: {}",
+				LogSanitizer.sanitize(customerType), LogSanitizer.sanitize(customerNumber), lookBack);
 
 		CustomerType type = validateCustomerHeaders(customerType, customerNumber);
+		validateLookBack(lookBack);
 
 		UpdatedTechManualsResponseDTO response = techManualsService.getUpdatedTechManuals(type,
-				customerNumber.trim());
+				customerNumber.trim(), lookBack);
 		LOG.info("Completed getUpdatedTechManuals - customerType: {}, customerNumber: {}, manuals: {}", type,
 				LogSanitizer.sanitize(customerNumber), response.getData().size());
 		return new ResponseEntity<>(response, HttpStatus.OK);
@@ -188,6 +192,19 @@ public class TechManualsController {
 			throw badRequest(message, errors);
 		}
 		return type.get();
+	}
+
+	private void validateLookBack(Integer lookBack) {
+		if (lookBack == null) {
+			return;
+		}
+		int maxLookbackDays = techManualsProperties.getDam().getMaxLookbackDays();
+		if (lookBack < 1 || lookBack > maxLookbackDays) {
+			String message = "Invalid lookBack '" + lookBack + "'. Allowed range: 1 to " + maxLookbackDays;
+			List<ErrorCode> errors = new ArrayList<>();
+			errors.add(new ErrorCode("lookBack", "Allowed range: 1 to " + maxLookbackDays));
+			throw badRequest(message, errors);
+		}
 	}
 
 	private BadRequestException badRequest(String message, List<ErrorCode> errors) {

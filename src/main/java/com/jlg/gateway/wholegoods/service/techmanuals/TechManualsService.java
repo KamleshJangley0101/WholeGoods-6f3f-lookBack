@@ -247,13 +247,19 @@ public class TechManualsService {
 	}
 
 	public UpdatedTechManualsResponseDTO getUpdatedTechManuals(CustomerType customerType, String customerNumber) {
+		return getUpdatedTechManuals(customerType, customerNumber, null);
+	}
+
+	public UpdatedTechManualsResponseDTO getUpdatedTechManuals(CustomerType customerType, String customerNumber,
+			Integer lookBack) {
 		StopWatch watch = new StopWatch();
 		watch.start();
 		TechManualsProperties.Dam dam = properties.getDam();
 
-		// 1. Date window last 3 days, today excluded
+		// 1. Date window (default lookbackDays, today excluded)
+		int lookbackDays = (lookBack != null) ? lookBack : dam.getLookbackDays();
 		LocalDate today = LocalDate.now();
-		LocalDate fromDate = today.minusDays(dam.getLookbackDays());
+		LocalDate fromDate = today.minusDays(lookbackDays);
 		LocalDate toDate = today.minusDays(1);
 		LocalDateTime from = fromDate.atStartOfDay();
 		LocalDateTime to = toDate.atTime(23, 59, 59, 999_000_000);
