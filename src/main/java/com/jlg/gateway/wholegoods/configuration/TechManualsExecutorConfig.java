@@ -1,9 +1,12 @@
 package com.jlg.gateway.wholegoods.configuration;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.MDC;
@@ -32,7 +35,8 @@ public class TechManualsExecutorConfig {
 			thread.setDaemon(true);
 			return thread;
 		};
-		return Executors.newFixedThreadPool(DAM_THREADS, threadFactory);
+		ExecutorService delegate = Executors.newFixedThreadPool(DAM_THREADS, threadFactory);
+		return wrapWithMdc(delegate);
 	}
 
 	/**
@@ -53,6 +57,42 @@ public class TechManualsExecutorConfig {
 		executor.setWaitForTasksToCompleteOnShutdown(false);
 		// initialize() is called by Spring (afterPropertiesSet)
 		return executor;
+	}
+
+	/** Copies the submitting thread's MDC onto each worker task and clears it when the task ends. */
+	private static ExecutorService wrapWithMdc(ExecutorService delegate) {
+		TaskDecorator decorator = mdcCopyingDecorator();
+		return new AbstractExecutorService() {
+			@Override
+			public void execute(Runnable command) {
+				delegate.execute(decorator.decorate(command));
+			}
+
+			@Override
+			public void shutdown() {
+				delegate.shutdown();
+			}
+
+			@Override
+			public List<Runnable> shutdownNow() {
+				return delegate.shutdownNow();
+			}
+
+			@Override
+			public boolean isShutdown() {
+				return delegate.isShutdown();
+			}
+
+			@Override
+			public boolean isTerminated() {
+				return delegate.isTerminated();
+			}
+
+			@Override
+			public boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
+				return delegate.awaitTermination(timeout, unit);
+			}
+		};
 	}
 
 	/** Copies the submitting thread's MDC onto the worker thread and clears it when the task ends. */

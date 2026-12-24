@@ -9,6 +9,8 @@ import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
+import com.jlg.gateway.wholegoods.util.LogSanitizer;
+
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -21,6 +23,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class GatewayWholegoodsFilter implements Filter{
 
 	private static final Logger LOG = LoggerFactory.getLogger(GatewayWholegoodsFilter.class);
+	private static final String TRACE_ID_KEY = "jlg-trace-id";
 	
 	@Override
 	public void destroy() {
@@ -31,15 +34,23 @@ public class GatewayWholegoodsFilter implements Filter{
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 			throws IOException, ServletException {
 		try{
-			UUID requestId = UUID.randomUUID();
-			String mdcData = String.format("[jlg-trace-id:%s] ", requestId);
+			String traceId = null;
+			if (request instanceof HttpServletRequest httpRequest) {
+				traceId = httpRequest.getHeader(TRACE_ID_KEY);
+			}
+			if (traceId == null || traceId.isBlank()) {
+				traceId = UUID.randomUUID().toString();
+			} else {
+				traceId = LogSanitizer.sanitize(traceId.trim());
+			}
+			String mdcData = String.format("[%s:%s] ", TRACE_ID_KEY, traceId);
 			MDC.put("mdcData", mdcData); //Mapped Diagnostic Context (MDC)
 	        ContentCachingRequestWrapper cachedRequest = null;
 	        if (request instanceof HttpServletRequest) {
 				// wrapper allows retrieval of request body in an ExceptionHandler
 	        	cachedRequest = new ContentCachingRequestWrapper((jakarta.servlet.http.HttpServletRequest) request);
 			}
-	        MDC.put("jlg-trace-id",  UUID.randomUUID().toString());
+	        MDC.put(TRACE_ID_KEY, traceId);
 			chain.doFilter(request, response);
 			
 		}
