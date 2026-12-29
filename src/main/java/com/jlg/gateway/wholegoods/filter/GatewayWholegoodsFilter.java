@@ -18,6 +18,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Component
 public class GatewayWholegoodsFilter implements Filter{
@@ -51,6 +52,9 @@ public class GatewayWholegoodsFilter implements Filter{
 	        	cachedRequest = new ContentCachingRequestWrapper((jakarta.servlet.http.HttpServletRequest) request);
 			}
 	        MDC.put(TRACE_ID_KEY, traceId);
+			if (response instanceof HttpServletResponse httpResponse) {
+				httpResponse.setHeader(TRACE_ID_KEY, traceId);
+			}
 			chain.doFilter(request, response);
 			
 		}

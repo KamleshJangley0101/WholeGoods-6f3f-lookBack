@@ -14,6 +14,7 @@ import org.eclipse.jetty.io.ClientConnector;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.reactive.JettyClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -31,6 +32,7 @@ import reactor.netty.resources.ConnectionProvider;
 public class WebClientFactory {
 
     private static final Logger LOG = LoggerFactory.getLogger(RestClient.class);
+    private static final String TRACE_ID_KEY = "jlg-trace-id";
 
     @Value("${webservice.connection.timeout}")
     private String connectionTimeout;
@@ -150,13 +152,19 @@ public class WebClientFactory {
      * Method that adds logging to the incoming request at each interval
      */
     private org.eclipse.jetty.client.api.Request enhance(org.eclipse.jetty.client.api.Request inboundRequest) {
+        String traceId = MDC.get(TRACE_ID_KEY);
         StringBuilder logRequest = new StringBuilder();
         StringBuilder logResponse = new StringBuilder();
         // Request Logging
-        inboundRequest.onRequestBegin(request ->
-        	logRequest.append("External Request ===> : ")
+        inboundRequest.onRequestBegin(request -> {
+            logRequest.append("External Request ===> : ")
                 .append("URI: ")
-                .append(request.getURI()));
+                .append(request.getURI());
+            if (traceId != null) {
+                logRequest.append("\t").append(TRACE
+                    _ID_KEY).append(": ").append(traceId);
+            }
+        });
         inboundRequest.onRequestContent((request, content) -> {
         	try {
 				logRequest.append("\tRequest Body: ").append(URLDecoder.decode(StandardCharsets.UTF_8.decode(content).toString(), StandardCharsets.UTF_8.name()).replaceAll("\n","").replaceAll("\t",""));
@@ -174,7 +182,21 @@ public class WebClientFactory {
             logResponse.append("\tResponse Body: " + StandardCharsets.UTF_8.decode(content).toString().replaceAll("\n","").replaceAll("\t",""));
         }));
 
-        inboundRequest.onResponseSuccess(response -> {LOG.info(logRequest.toString() + logResponse.toString());});
+        inboundRequest.onResponseSuccess(response -> {
+            String previousTraceId = MDC.get(TRACE_ID_KEY);
+            if (traceId != null) {
+                MDC.put(TRACE_ID_KEY, traceId);
+            }
+            try {
+                LOG.info(logRequest.toString() + logResponse.toString());
+            } finally {
+                if (previousTraceId != null) {
+                    MDC.put(TRACE_ID_KEY, previousTraceId);
+                } else {
+                    MDC.remove(TRACE_ID_KEY);
+                }
+            }
+        });
         // Return original request
         return inboundRequest;
     }
